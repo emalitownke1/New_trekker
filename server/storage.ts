@@ -1,38 +1,42 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import { bots, type InsertBot, type Bot } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getBots(): Promise<Bot[]>;
+  getBot(id: number): Promise<Bot | undefined>;
+  createBot(bot: InsertBot): Promise<Bot>;
+  updateBotStatus(id: number, status: string): Promise<Bot>;
+  deleteBot(id: number): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getBots(): Promise<Bot[]> {
+    return await db.select().from(bots);
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getBot(id: number): Promise<Bot | undefined> {
+    const [bot] = await db.select().from(bots).where(eq(bots.id, id));
+    return bot;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async createBot(insertBot: InsertBot): Promise<Bot> {
+    const [bot] = await db.insert(bots).values(insertBot).returning();
+    return bot;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async updateBotStatus(id: number, status: string): Promise<Bot> {
+    const [updated] = await db
+      .update(bots)
+      .set({ status })
+      .where(eq(bots.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteBot(id: number): Promise<void> {
+    await db.delete(bots).where(eq(bots.id, id));
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

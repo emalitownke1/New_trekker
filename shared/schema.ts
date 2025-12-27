@@ -1,18 +1,37 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+// === TABLE DEFINITIONS ===
+export const bots = pgTable("bots", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  phoneNumber: text("phone_number").notNull(),
+  status: text("status").notNull().default("offline"), // offline, pairing, connected
+  platform: text("platform").default("whatsapp"),
+  sessionData: jsonb("session_data"), // To store session state if needed, or just rely on file/folder isolation
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+// === BASE SCHEMAS ===
+export const insertBotSchema = createInsertSchema(bots).omit({ 
+  id: true, 
+  createdAt: true, 
+  status: true,
+  sessionData: true 
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+// === EXPLICIT API CONTRACT TYPES ===
+export type Bot = typeof bots.$inferSelect;
+export type InsertBot = z.infer<typeof insertBotSchema>;
+
+export type CreateBotRequest = InsertBot;
+export type BotResponse = Bot;
+export type BotsListResponse = Bot[];
+
+export type PairingCodeResponse = {
+  code: string;
+};
+
+// WebSocket/Status Types
+export type BotStatus = "offline" | "pairing" | "connected" | "disconnected";
