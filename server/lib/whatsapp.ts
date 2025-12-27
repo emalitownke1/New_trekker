@@ -45,8 +45,10 @@ export class WhatsAppManager {
       },
       printQRInTerminal: false,
       logger: pino({ level: 'silent' }) as any,
-      browser: ["Replit Bot", "Chrome", "1.0.0"],
+      browser: ["Ubuntu", "Chrome", "20.0.04"],
       generateHighQualityLinkPreview: true,
+      syncFullHistory: false,
+      markOnlineOnConnect: true,
     });
 
     sessions.set(botId, sock);
@@ -111,6 +113,12 @@ export class WhatsAppManager {
     
     try {
       await storage.updateBotStatus(botId, 'pairing');
+      
+      // Give the socket a moment to initialize connection before requesting code
+      if (!sock.authState.creds.registered) {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+      }
+
       const code = await sock.requestPairingCode(phone);
       return code;
     } catch (error) {
