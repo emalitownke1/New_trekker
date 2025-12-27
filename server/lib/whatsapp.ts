@@ -53,10 +53,19 @@ export class WhatsAppManager {
 
     sessions.set(botId, sock);
 
-    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('creds.update', async () => {
+      await saveCreds();
+      // Ensure we mark as connected once registered
+      if (sock.authState.creds.registered) {
+        const bot = await storage.getBot(botId);
+        if (bot && bot.status !== 'connected') {
+          await storage.updateBotStatus(botId, 'connected');
+        }
+      }
+    });
 
     sock.ev.on('connection.update', async (update: ConnectionState) => {
-      const { connection, lastDisconnect } = update;
+      const { connection, lastDisconnect, qr } = update;
 
       if (connection === 'close') {
         const shouldReconnect = (lastDisconnect?.error as any)?.output?.statusCode !== DisconnectReason.loggedOut;
