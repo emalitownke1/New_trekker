@@ -45,10 +45,12 @@ export class WhatsAppManager {
       },
       printQRInTerminal: false,
       logger: pino({ level: 'silent' }) as any,
-      browser: ["Ubuntu", "Chrome", "20.0.04"],
+      browser: ["Chrome (Linux)", "Chrome", "110.0.5481.177"],
       generateHighQualityLinkPreview: true,
-      syncFullHistory: false,
+      syncFullHistory: true,
       markOnlineOnConnect: true,
+      defaultQueryTimeoutMs: 60000,
+      connectTimeoutMs: 60000,
     });
 
     sessions.set(botId, sock);
@@ -83,6 +85,14 @@ export class WhatsAppManager {
       } else if (connection === 'open') {
         console.log(`Bot ${botId} connected`);
         await storage.updateBotStatus(botId, 'connected');
+        
+        // Send a start message to the bot's own number to verify connection
+        try {
+          const selfId = sock.user?.id.split(':')[0] + '@s.whatsapp.net';
+          await sock.sendMessage(selfId, { text: 'Bot successfully connected and initialized!' });
+        } catch (err) {
+          console.error("Failed to send start message:", err);
+        }
       }
     });
 
